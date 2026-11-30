@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Composition\IComponentCatalogMefExtensions.cs" />
     <Compile Remove="InterLinq\Expressions\ExpressionSerializationHandler.cs" />
   </ItemGroup>
 
