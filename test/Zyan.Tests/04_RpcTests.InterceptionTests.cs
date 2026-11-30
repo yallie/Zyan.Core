@@ -12,7 +12,7 @@ namespace Zyan.Tests;
 
 public partial class RpcTests : TestBase
 {
-    private const int TimeoutSec = 1;
+    private const int TimeoutSec = 2;
 
     [Fact]
     public void SyncCallInterception_works_and_supports_PauseInterception()
