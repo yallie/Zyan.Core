@@ -46,7 +46,7 @@ public class ZyanCatalog : ComposablePartCatalog
         KeepSynchronizationContext = keepSynchronizationContext;
     }
 
-    private object lockObject = new object();
+    private readonly object lockObject = new();
 
     /// <summary>
     /// ZyanConnection to a remote component host.
@@ -70,10 +70,7 @@ public class ZyanCatalog : ComposablePartCatalog
     /// </summary>
     /// <returns>The <see cref="T:System.ComponentModel.Composition.Primitives.ComposablePartDefinition"/>
     /// contained in the <see cref="T:System.ComponentModel.Composition.Primitives.ComposablePartCatalog"/>.</returns>
-    public override IQueryable<ComposablePartDefinition> Parts
-    {
-        get { return InnerParts.AsQueryable(); }
-    }
+    public override IQueryable<ComposablePartDefinition> Parts => InnerParts.AsQueryable();
 
     IList<ZyanComposablePartDefinition> InnerParts
     {

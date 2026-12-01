@@ -107,14 +107,16 @@ internal class ZyanComposablePartDefinition : ComposablePartDefinition
                 {
                     if (exportDefinitions == null)
                     {
-                        var metadata = new Dictionary<string, object>();
-                        metadata[ZyanComponentAttribute.ComponentInterfaceKeyName] = ComponentInterfaceName;
-                        metadata[ZyanComponentAttribute.IsPublishedKeyName] = true;
-                        metadata[CompositionConstants.ExportTypeIdentityMetadataName] = ComponentInterfaceName;
+                        var metadata = new Dictionary<string, object>
+                        {
+                            [ZyanComponentAttribute.ComponentInterfaceKeyName] = ComponentInterfaceName,
+                            [ZyanComponentAttribute.IsPublishedKeyName] = true,
+                            [CompositionConstants.ExportTypeIdentityMetadataName] = ComponentInterfaceName
+                        };
 
                         // create single export: component instance
                         var export = new ExportDefinition(ComponentUniqueName, metadata);
-                        exportDefinitions = new[] { export };
+                        exportDefinitions = [export];
                     }
                 }
             }

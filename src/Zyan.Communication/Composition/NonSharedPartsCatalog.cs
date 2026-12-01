@@ -23,10 +23,7 @@ internal class NonSharedPartsCatalog : ComposablePartCatalog, INotifyComposableP
         PartsQuery = ParentCatalog.Parts.Where(def => def.IsNonSharedOrAny());
     }
 
-    public override IQueryable<ComposablePartDefinition> Parts
-    {
-        get { return PartsQuery; }
-    }
+    public override IQueryable<ComposablePartDefinition> Parts => PartsQuery;
 
     public event EventHandler<ComposablePartCatalogChangeEventArgs> Changed
     {

@@ -20,7 +20,7 @@ internal class ZyanComposablePart : ComposablePart
         Definition = definition;
     }
 
-    private object lockObject = new();
+    private readonly object lockObject = new();
 
     /// <summary>
     /// Gets the definition of this composable part.

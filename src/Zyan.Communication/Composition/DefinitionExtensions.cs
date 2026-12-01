@@ -25,14 +25,11 @@ internal static class DefinitionExtensions
         // -----------------
         // md.ContainsKey(key) && md[key] is Type && (!md.ContainsKey(flag) ||
         //	(md.ContainsKey(flag) && md[flag] is bool && Convert.ToBoolean(md[flag])));
-
-        // Optimized condition:
-        object typeValue, flagValue;
-        if (md.TryGetValue(key, out typeValue) && typeValue is Type)
+        if (md.TryGetValue(key, out var typeValue) && typeValue is Type)
         {
-            if (md.TryGetValue(flag, out flagValue) && flagValue is bool)
+            if (md.TryGetValue(flag, out var flagValue) && flagValue is bool flagBool)
             {
-                return Convert.ToBoolean(flagValue);
+                return flagBool;
             }
 
             // default flag value: IsPublished = true
@@ -51,12 +48,8 @@ internal static class DefinitionExtensions
         var md = def.Metadata;
         var key = CompositionConstants.PartCreationPolicyMetadataName;
 
-        // Condition: CreationPolicy == NonShared
-        // return md.ContainsKey(key) && (CreationPolicy)md[key] == CreationPolicy.NonShared;
-
-        // Optimized condition:
-        object creationPolicy;
-        if (md.TryGetValue(key, out creationPolicy) && (CreationPolicy)creationPolicy == CreationPolicy.NonShared)
+        // CreationPolicy == NonShared
+        if (md.TryGetValue(key, out var creationPolicy) && (CreationPolicy)creationPolicy == CreationPolicy.NonShared)
         {
             return true;
         }
@@ -72,12 +65,8 @@ internal static class DefinitionExtensions
         var md = def.Metadata;
         var key = CompositionConstants.PartCreationPolicyMetadataName;
 
-        // Condition: CreationPolicy is not specified or is either Any or NonShared
-        // return !md.ContainsKey(key) || (CreationPolicy)md[key] == CreationPolicy.Any || def.IsNonShared();
-
-        // Optimized condition:
-        object creationPolicy;
-        if (md.TryGetValue(key, out creationPolicy))
+        // CreationPolicy is not specified or is either Any or NonShared
+        if (md.TryGetValue(key, out var creationPolicy))
         {
             var policy = (CreationPolicy)creationPolicy;
             return policy == CreationPolicy.Any || policy == CreationPolicy.NonShared;
