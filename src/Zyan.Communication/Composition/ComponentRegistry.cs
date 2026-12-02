@@ -16,7 +16,7 @@ internal class ComponentRegistry(IDependencyInjectionContainer container) : ICom
         var components = container.GetServiceRegistrations();
         return [..components.Select(c => new ComponentInfo
         {
-            InterfaceName = c.InterfaceType.Name,
+            InterfaceName = c.InterfaceType.AssemblyQualifiedName,
             ServiceLifetime = c.ServiceLifetime,
             UniqueName = c.ServiceName,
         })];

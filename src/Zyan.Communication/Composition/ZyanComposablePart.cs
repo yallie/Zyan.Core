@@ -61,10 +61,10 @@ internal class ZyanComposablePart : ComposablePart
     public override IEnumerable<ExportDefinition> ExportDefinitions => Definition.ExportDefinitions;
 
     /// <summary>
-    /// Method info for the ZyanConnection.CreateProxy{T}(string uniqueName, bool implicitTransactionTransfer, bool keepSynchronizationContext) generic method.
+    /// Method info for the ZyanConnection.CreateProxy{T}(string uniqueName); // , bool implicitTransactionTransfer, bool keepSynchronizationContext) generic method.
     /// </summary>
     static MethodInfo CreateProxyGenericMethodInfo =
-        typeof(ZyanConnection).GetMethod("CreateProxy", [typeof(string), typeof(bool), typeof(bool)]);
+        typeof(ZyanConnection).GetMethod("CreateProxy", [typeof(string)]); //, typeof(bool), typeof(bool)]);
 
     /// <summary>
     /// Method info for the ZyanConnection.CreateProxy{ComponentInterface}(string uniqueName, bool implicitTransactionTransfer) method.
@@ -88,13 +88,13 @@ internal class ZyanComposablePart : ComposablePart
             {
                 if (CreateProxyMethodInfo == null)
                 {
-                    CreateProxyMethodInfo = CreateProxyGenericMethodInfo.MakeGenericMethod(new[] { ComponentInterface.Value });
+                    CreateProxyMethodInfo = CreateProxyGenericMethodInfo.MakeGenericMethod([ComponentInterface.Value]);
                 }
             }
         }
 
         // create transparent proxy
-        return CreateProxyMethodInfo.Invoke(Connection, [ComponentUniqueName, ImplicitTransactionTransfer, KeepSynchronizationContext]);
+        return CreateProxyMethodInfo.Invoke(Connection, [ComponentUniqueName]); // , ImplicitTransactionTransfer, KeepSynchronizationContext]);
     }
 
     /// <summary>

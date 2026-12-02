@@ -2,17 +2,18 @@
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
 using System.Runtime.Remoting;
+using CoreRemoting.Channels.Null;
+using CoreRemoting.ClassicRemotingApi;
 using Xunit;
 using Zyan.Communication;
 using Zyan.Communication.Composition;
-using Zyan.Communication.Protocols.Ipc;
 
 namespace Zyan.Tests;
 
 /// <summary>
 /// Test class for client-side MEF integration.
 /// </summary>
-public class MefClientTests : IClassFixture<MefClientTests.MefClientFixture>
+public class MefClientTests : TestBase
 {
     public interface IMefClientSample
     {
@@ -48,15 +49,35 @@ public class MefClientTests : IClassFixture<MefClientTests.MefClientFixture>
         public IMefClientSample Sample2 { get; set; }
     }
 
-    private readonly MefClientFixture _fixture;
+    protected override ZyanComponentHostConfig HostConfig =>
+        Set(base.HostConfig, c =>
+        {
+            c.Channel = new NullServerChannel();
+        });
 
-    public MefClientTests(MefClientFixture fixture) => _fixture = fixture;
+    protected override ZyanConnectionConfig ConnConfig =>
+        Set(base.ConnConfig, c =>
+        {
+            c.Channel = new NullClientChannel();
+        });
+
+    private ZyanComponentHost CreateHost() =>
+        new ZyanComponentHost(HostConfig)
+            .RegisterComponent<IMefClientSample, MefClientSample>()
+            .RegisterComponent<IMefClientSample, MefClientSample2>("AnotherComponent");
+
+    private static CompositionContainer CreateContainer(ZyanConnection conn) =>
+        new(new ZyanCatalog(conn));
 
     [Fact]
     public void MefClientSample_IsDiscovered()
     {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        var container = CreateContainer(conn);
+
         var consumer = new MefClientConsumer();
-        _fixture.MefContainer.ComposeParts(consumer);
+        container.ComposeParts(consumer);
 
         Assert.NotNull(consumer.Sample);
         Assert.True(RemotingServices.IsTransparentProxy(consumer.Sample));
@@ -69,8 +90,12 @@ public class MefClientTests : IClassFixture<MefClientTests.MefClientFixture>
     [Fact]
     public void MefClientSample2_IsDiscovered()
     {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        var container = CreateContainer(conn);
+
         var consumer = new MefClientConsumer();
-        _fixture.MefContainer.ComposeParts(consumer);
+        container.ComposeParts(consumer);
 
         Assert.NotNull(consumer.Sample2);
         Assert.True(RemotingServices.IsTransparentProxy(consumer.Sample2));
@@ -78,30 +103,5 @@ public class MefClientTests : IClassFixture<MefClientTests.MefClientFixture>
 
         Assert.Equal(MefClientSample2.Version, consumer.Sample2.GetVersion());
         Assert.Equal(9, consumer.Sample2.GetValue<int>("98765"));
-    }
-
-    public class MefClientFixture : IDisposable
-    {
-        public ZyanComponentHost ZyanHost { get; }
-        public ZyanConnection ZyanConnection { get; }
-        public CompositionContainer MefContainer { get; }
-
-        public MefClientFixture()
-        {
-            var serverSetup = new IpcBinaryServerProtocolSetup("MefClientTest");
-            ZyanHost = new ZyanComponentHost("MefClientServer", serverSetup);
-            ZyanHost.RegisterComponent<IMefClientSample, MefClientSample>();
-            ZyanHost.RegisterComponent<IMefClientSample, MefClientSample2>("AnotherComponent");
-
-            ZyanConnection = new ZyanConnection("ipc://MefClientTest/MefClientServer");
-            var catalog = new ZyanCatalog(ZyanConnection);
-            MefContainer = new CompositionContainer(catalog);
-        }
-
-        public void Dispose()
-        {
-            ZyanConnection?.Dispose();
-            ZyanHost?.Dispose();
-        }
     }
 }

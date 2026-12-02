@@ -48,8 +48,7 @@ public partial class ZyanComponentHost : IDisposable
         AttachRemotingServerEvents();
 
         // register system services
-        RegisterComponent<IComponentRegistry, ComponentRegistry>(
-            nameof(ComponentRegistry),
+        RegisterComponent<IComponentRegistry, ComponentRegistry>(null,
             new ComponentRegistry(Config.DependencyInjectionContainer));
 
         if (Config.AutoStart)
