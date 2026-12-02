@@ -1,168 +1,107 @@
-﻿#if !FX3
-
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
-using System.ComponentModel.Composition.Primitives;
-using System.Linq;
 using System.Runtime.Remoting;
-using System.Threading;
+using Xunit;
 using Zyan.Communication;
 using Zyan.Communication.Composition;
 using Zyan.Communication.Protocols.Ipc;
-using Zyan.InterLinq;
 
-namespace Zyan.Tests
+namespace Zyan.Tests;
+
+/// <summary>
+/// Test class for client-side MEF integration.
+/// </summary>
+public class MefClientTests : IClassFixture<MefClientTests.MefClientFixture>
 {
-	#region Unit testing platform abstraction layer
-#if NUNIT
-	using NUnit.Framework;
-	using TestClass = NUnit.Framework.TestFixtureAttribute;
-	using TestMethod = NUnit.Framework.TestAttribute;
-	using ClassInitializeNonStatic = NUnit.Framework.OneTimeSetUpAttribute;
-	using ClassInitialize = DummyAttribute;
-	using ClassCleanupNonStatic = NUnit.Framework.OneTimeTearDownAttribute;
-	using ClassCleanup = DummyAttribute;
-	using TestContext = System.Object;
-#else
-	using Microsoft.VisualStudio.TestTools.UnitTesting;
-	using ClassCleanupNonStatic = DummyAttribute;
-	using ClassInitializeNonStatic = DummyAttribute;
-#endif
-	#endregion
+    public interface IMefClientSample
+    {
+        string GetVersion();
 
-	/// <summary>
-	/// Test class for client-side MEF integration.
-	///</summary>
-	[TestClass]
-	public class MefClientTests
-	{
-#region Interfaces and components
+        T GetValue<T>(string value);
+    }
 
-		public interface IMefClientSample
-		{
-			string GetVersion();
+    public class MefClientSample : IMefClientSample
+    {
+        public const string Version = "1.2.3.4";
 
-			T GetValue<T>(string value);
-		}
+        public string GetVersion() => Version;
 
-		public class MefClientSample : IMefClientSample
-		{
-			public const string Version = "1.2.3.4";
+        public T GetValue<T>(string value) => (T)(object)Convert.ChangeType(value, typeof(T));
+    }
 
-			public string GetVersion()
-			{
-				return Version;
-			}
+    public class MefClientSample2 : IMefClientSample
+    {
+        public const string Version = "5.6.7.8";
 
-			public T GetValue<T>(string value)
-			{
-				return (T)(object)Convert.ChangeType(value, typeof(T));
-			}
-		}
+        public string GetVersion() => Version;
 
-		public class MefClientSample2 : IMefClientSample
-		{
-			public const string Version = "5.6.7.8";
+        public T GetValue<T>(string value) => (T)(object)Convert.ChangeType(value.Substring(0, 1), typeof(T));
+    }
 
-			public string GetVersion()
-			{
-				return Version;
-			}
+    public class MefClientConsumer
+    {
+        [Import]
+        public IMefClientSample Sample { get; set; }
 
-			public T GetValue<T>(string value)
-			{
-				return (T)(object)Convert.ChangeType(value.Substring(0, 1), typeof(T));
-			}
-		}
+        [Import("AnotherComponent")]
+        public IMefClientSample Sample2 { get; set; }
+    }
 
-		public class MefClientConsumer
-		{
-			[Import]
-			public IMefClientSample Sample { get; set; }
+    private readonly MefClientFixture _fixture;
 
-			[Import("AnotherComponent")]
-			public IMefClientSample Sample2 { get; set; }
-		}
+    public MefClientTests(MefClientFixture fixture) => _fixture = fixture;
 
-#endregion
+    [Fact]
+    public void MefClientSample_IsDiscovered()
+    {
+        var consumer = new MefClientConsumer();
+        _fixture.MefContainer.ComposeParts(consumer);
 
-#region Initialization and cleanup
+        Assert.NotNull(consumer.Sample);
+        Assert.True(RemotingServices.IsTransparentProxy(consumer.Sample));
+        Assert.IsAssignableFrom<IMefClientSample>(consumer.Sample);
 
-		public TestContext TestContext { get; set; }
+        Assert.Equal(MefClientSample.Version, consumer.Sample.GetVersion());
+        Assert.Equal(98765, consumer.Sample.GetValue<int>("98765"));
+    }
 
-		static ZyanComponentHost ZyanHost { get; set; }
+    [Fact]
+    public void MefClientSample2_IsDiscovered()
+    {
+        var consumer = new MefClientConsumer();
+        _fixture.MefContainer.ComposeParts(consumer);
 
-		static ZyanConnection ZyanConnection { get; set; }
+        Assert.NotNull(consumer.Sample2);
+        Assert.True(RemotingServices.IsTransparentProxy(consumer.Sample2));
+        Assert.IsAssignableFrom<IMefClientSample>(consumer.Sample2);
 
-		static ComposablePartCatalog MefCatalog { get; set; }
+        Assert.Equal(MefClientSample2.Version, consumer.Sample2.GetVersion());
+        Assert.Equal(9, consumer.Sample2.GetValue<int>("98765"));
+    }
 
-		static CompositionContainer MefContainer { get; set; }
+    public class MefClientFixture : IDisposable
+    {
+        public ZyanComponentHost ZyanHost { get; }
+        public ZyanConnection ZyanConnection { get; }
+        public CompositionContainer MefContainer { get; }
 
-		[ClassInitializeNonStatic]
-		public void Initialize()
-		{
-			StartServer(null);
-		}
+        public MefClientFixture()
+        {
+            var serverSetup = new IpcBinaryServerProtocolSetup("MefClientTest");
+            ZyanHost = new ZyanComponentHost("MefClientServer", serverSetup);
+            ZyanHost.RegisterComponent<IMefClientSample, MefClientSample>();
+            ZyanHost.RegisterComponent<IMefClientSample, MefClientSample2>("AnotherComponent");
 
-		[ClassInitialize]
-		public static void StartServer(TestContext ctx)
-		{
-			var serverSetup = new IpcBinaryServerProtocolSetup("MefClientTest");
-			ZyanHost = new ZyanComponentHost("MefClientServer", serverSetup);
-			ZyanHost.RegisterComponent<IMefClientSample, MefClientSample>();
-			ZyanHost.RegisterComponent<IMefClientSample, MefClientSample2>("AnotherComponent");
+            ZyanConnection = new ZyanConnection("ipc://MefClientTest/MefClientServer");
+            var catalog = new ZyanCatalog(ZyanConnection);
+            MefContainer = new CompositionContainer(catalog);
+        }
 
-			ZyanConnection = new ZyanConnection("ipc://MefClientTest/MefClientServer");
-
-			MefCatalog = new ZyanCatalog(ZyanConnection);
-			MefContainer = new CompositionContainer(MefCatalog);
-		}
-
-		[ClassCleanup]
-		public static void StopServer()
-		{
-			ZyanConnection.Dispose();
-			ZyanHost.Dispose();
-		}
-
-#endregion
-
-		[TestMethod]
-		public void MefClientSample_IsDiscovered()
-		{
-			var consumer = new MefClientConsumer();
-			MefContainer.ComposeParts(consumer);
-
-			Assert.IsNotNull(consumer.Sample);
-			Assert.IsTrue(RemotingServices.IsTransparentProxy(consumer.Sample));
-			AssertEx.IsInstanceOf<IMefClientSample>(consumer.Sample);
-
-			var version = consumer.Sample.GetVersion();
-			Assert.AreEqual(MefClientSample.Version, version);
-
-			var value = consumer.Sample.GetValue<int>("98765");
-			Assert.AreEqual(98765, value);
-		}
-
-		[TestMethod]
-		public void MefClientSample2_IsDiscovered()
-		{
-			var consumer = new MefClientConsumer();
-			MefContainer.ComposeParts(consumer);
-
-			Assert.IsNotNull(consumer.Sample2);
-			Assert.IsTrue(RemotingServices.IsTransparentProxy(consumer.Sample2));
-			AssertEx.IsInstanceOf<IMefClientSample>(consumer.Sample2);
-
-			var version = consumer.Sample2.GetVersion();
-			Assert.AreEqual(MefClientSample2.Version, version);
-
-			var value = consumer.Sample2.GetValue<int>("98765");
-			Assert.AreEqual(9, value);
-		}
-	}
+        public void Dispose()
+        {
+            ZyanConnection?.Dispose();
+            ZyanHost?.Dispose();
+        }
+    }
 }
-
-#endif

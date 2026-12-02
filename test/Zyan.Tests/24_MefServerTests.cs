@@ -1,890 +1,651 @@
-﻿#if !FX3
-
-using System;
-using System.Linq;
+﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
 using System.ComponentModel.Composition.Primitives;
+using System.Linq;
 using System.Threading;
+using Xunit;
 using Zyan.Communication;
 using Zyan.Communication.Composition;
-using System.Collections.Generic;
 using Zyan.InterLinq;
 
-namespace Zyan.Tests
+namespace Zyan.Tests;
+
+/// <summary>
+/// Test class for server-side MEF integration.
+/// </summary>
+public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
 {
-#region Unit testing platform abstraction layer
-#if NUNIT
-	using NUnit.Framework;
-	using TestClass = NUnit.Framework.TestFixtureAttribute;
-	using TestMethod = NUnit.Framework.TestAttribute;
-	using ClassInitializeNonStatic = NUnit.Framework.OneTimeSetUpAttribute;
-	using ClassInitialize = DummyAttribute;
-	using ClassCleanupNonStatic = NUnit.Framework.OneTimeTearDownAttribute;
-	using ClassCleanup = DummyAttribute;
-	using TestContext = System.Object;
-#else
-	using Microsoft.VisualStudio.TestTools.UnitTesting;
-	using ClassInitializeNonStatic = DummyAttribute;
-	using ClassCleanupNonStatic = DummyAttribute;
-#endif
-#endregion
-
-	/// <summary>
-	/// Test class for server-side MEF integration.
-	///</summary>
-	[TestClass]
-	public class MefServerTests
-	{
-#region Interfaces and components
-
-		/// <summary>
-		/// Sample interface
-		/// </summary>
-		public interface IMefSample
-		{
-		}
-
-		/// <summary>
-		/// Recommended component registration: ZyanComponent attribute, creation policy not specified (Zyan implies non-shared creation policy).
-		/// </summary>
-		[ZyanComponent(typeof(IMefSample))]
-		public class MefSample1 : IMefSample, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample1()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Recommended component registration: named ZyanComponent attribute, creation policy not specified.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample2", typeof(IMefSample))]
-		public class MefSample2 : IMefSample, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample2()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Zyan-agnostic component registration: standard Export and ExportMetadata attributes.
-		/// </summary>
-		[Export("UniqueName_MefSample3", typeof(IMefSample))]
-		[ExportMetadata("ComponentInterface", typeof(IMefSample))]
-		public class MefSample3 : IMefSample, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample3()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// This component is not published by Zyan, but is still registered in MEF catalog.
-		/// It may be considered as internal service which is only available on the server-side.
-		/// </summary>
-		[Export("UniqueName_MefSample4", typeof(IMefSample))]
-		[ExportMetadata("ComponentInterface", typeof(IMefSample))]
-		[ExportMetadata("IsPublished", false)]
-		public class MefSample4 : IMefSample
-		{
-		}
-
-		/// <summary>
-		/// Sample InheritedExport interface.
-		/// </summary>
-		[InheritedExport("UniqueName_MefSample5")]
-		[ExportMetadata("ComponentInterface", typeof(IMefSample5))]
-		public interface IMefSample5
-		{
-		}
-
-		/// <summary>
-		/// Zyan-agnostic component registration: standard InheritedExport and ExportMetadata attributes.
-		/// This component is published even though no attributes are attached to it.
-		/// </summary>
-		public class MefSample5 : IMefSample5, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample5()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Private InheritedExport interface.
-		/// Classes implementing this interface are exported by MEF, but ignored by Zyan.
-		/// </summary>
-		[InheritedExport("UniqueName_MefSample6")]
-		[ExportMetadata("ComponentInterface", typeof(IMefSample6))]
-		[ExportMetadata("IsPublished", false)]
-		public interface IMefSample6
-		{
-		}
-
-		/// <summary>
-		/// This class is not published by Zyan.
-		/// </summary>
-		public class MefSample6 : IMefSample6
-		{
-		}
-
-		/// <summary>
-		/// Sample ZyanInterface.
-		/// Component implementing this interface is published automatically.
-		/// </summary>
-		[ZyanInterface(typeof(IMefSample7))]
-		public interface IMefSample7
-		{
-		}
-
-		/// <summary>
-		/// Alternative registration: class implements interface decorated with ZyanInterface attribute.
-		/// This component is published even though no attributes are attached to it.
-		/// </summary>
-		public class MefSample7 : IMefSample7, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample7()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Named ZyanInterface.
-		/// Component implementing this interface is published automatically.
-		/// </summary>
-		[ZyanInterface("UniqueName_MefSample8", typeof(IMefSample8))]
-		public interface IMefSample8
-		{
-		}
-
-		/// <summary>
-		/// Alternative registration: class implements interface decorated with named ZyanInterface attribute.
-		/// This component is published even though no attributes are attached to it.
-		/// </summary>
-		public class MefSample8 : IMefSample8, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample8()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Component uses Shared creation policy and acts as a singleton.
-		/// It is disposed together with root CompositionContainer.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample9", typeof(IMefSample))]
-		[PartCreationPolicy(CreationPolicy.Shared)]
-		public class MefSample9 : IMefSample, IDisposable
-		{
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample9()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Queryable component is not registered as IQueryRemoteHandler anymore. It's plain IEntitySource.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample10", typeof(IEntitySource))]
-		public class MefSample10 : IEntitySource, IDisposable
-		{
-			public IQueryable<T> Get<T>() where T : class
-			{
-				throw new NotImplementedException();
-			}
-
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample10()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// Queryable component is not registered as IQueryRemoteHandler anymore. It's plain IObjectSource.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample11", typeof(IObjectSource))]
-		public class MefSample11 : IObjectSource, IDisposable
-		{
-			public IEnumerable<T> Get<T>() where T : class
-			{
-				throw new NotImplementedException();
-			}
-
-			static int instanceCount = 0;
-
-			public static int InstanceCount { get { return instanceCount; } }
-
-			public MefSample11()
-			{
-				Interlocked.Increment(ref instanceCount);
-			}
-
-			public void Dispose()
-			{
-				GC.SuppressFinalize(this);
-				Interlocked.Decrement(ref instanceCount);
-			}
-		}
-
-		/// <summary>
-		/// This interface is mixed. It contains simple methods as well as IQueryable/IEnumerable methods.
-		/// </summary>
-		public interface IMefSample12
-		{
-			void DoSomething();
-
-			IQueryable<T> GetTable<T>() where T : class, new();
-
-			IEnumerable<T> GetList<T>() where T : class, new();
-		}
-
-		/// <summary>
-		/// This component is mixed. It contains simple methods as well as IQueryable/IEnumerable methods.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample12", typeof(IMefSample12))]
-		public class MefSample12 : IMefSample12
-		{
-			public void DoSomething()
-			{
-			}
-
-			public IQueryable<T> GetTable<T>() where T : class, new()
-			{
-				return new T[10].AsQueryable();
-			}
-
-			public IEnumerable<T> GetList<T>() where T : class, new()
-			{
-				return new T[5];
-			}
-		}
-
-		/// <summary>
-		/// Shared component should be registered as singleton.
-		/// </summary>
-		[ZyanComponent("UniqueName_MefSample13", typeof(IMefSample)), PartCreationPolicy(CreationPolicy.Shared)]
-		public class MefSample13 : IMefSample, IDisposable
-		{
-			public Guid Guid = Guid.NewGuid();
-
-			public void Dispose()
-			{
-				Guid = Guid.Empty;
-			}
-		}
-
-#endregion
-
-#region Initialization and cleanup
-
-		public TestContext TestContext { get; set; }
-
-		static ComposablePartCatalog MefCatalog { get; set; }
-
-		static CompositionContainer MefContainer { get; set; }
-
-		[ClassInitializeNonStatic]
-		public void Initialize()
-		{
-			DiscoverComposableParts(null);
-		}
-
-		[ClassInitialize]
-		public static void DiscoverComposableParts(TestContext ctx)
-		{
-			MefCatalog = new AssemblyCatalog(typeof(MefServerTests).Assembly);
-			MefContainer = new CompositionContainer(MefCatalog);
-		}
-
-#endregion
-
-		[TestMethod]
-		public void ZyanComponentFromMefCatalog_IsRegisteredAsSingleCall()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration(typeof(IMefSample));
-				Assert.IsNotNull(reg);
-				Assert.AreEqual(ActivationType.SingleCall, reg.ActivationType);
-
-				// get component instance
-				var obj = cat.GetComponent<IMefSample>();
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample1>(obj);
-				Assert.AreEqual(1, MefSample1.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample1.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void ZyanComponentFromMefContainer_IsRegisteredAsSingleCall()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration(typeof(IMefSample));
-				Assert.IsNotNull(reg);
-				Assert.AreEqual(ActivationType.SingleCall, reg.ActivationType);
-
-				// get component instance
-				var obj = cat.GetComponent<IMefSample>();
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample1>(obj);
-				Assert.AreEqual(1, MefSample1.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample1.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void NamedZyanComponentFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample2");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample2>(obj);
-				Assert.AreEqual(1, MefSample2.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample2.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void NamedZyanComponentFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample2");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample2>(obj);
-				Assert.AreEqual(1, MefSample2.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample2.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void ExportedPartFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample3");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample3>(obj);
-				Assert.AreEqual(1, MefSample3.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample3.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void ExportedPartFromFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample3");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample3>(obj);
-				Assert.AreEqual(1, MefSample3.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample3.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void PrivateExportedPartFromMefCatalog_IsNotRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// component is available in MefCatalog
-				var id = new ImportDefinition(def => def.Metadata.ContainsKey("ComponentInterface"), "UniqueName_MefSample4", ImportCardinality.ExactlyOne, false, false);
-				var exports = MefCatalog.GetExports(id);
-				Assert.IsNotNull(exports);
-				Assert.AreEqual(1, exports.Count());
-
-				// component is not registered in Zyan ComponentCatalog
-				Assert.Throws<KeyNotFoundException>(() =>
-					cat.GetRegistration("UniqueName_MefSample4"));
-			}
-		}
-
-		[TestMethod]
-		public void PrivateExportedPartFromFromMefContainer_IsNotRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// component is available in MefContainer
-				var obj = MefContainer.GetExport<IMefSample>("UniqueName_MefSample4").Value;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample4>(obj);
-
-				// component is not registered in Zyan ComponentCatalog
-				Assert.Throws<KeyNotFoundException>(() =>
-					cat.GetRegistration("UniqueName_MefSample4"));
-			}
-		}
-
-		[TestMethod]
-		public void InheritedExportFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample5");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample5>(obj);
-				Assert.AreEqual(1, MefSample5.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample5.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void InheritedExportFromFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample5");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample5>(obj);
-				Assert.AreEqual(1, MefSample5.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample5.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void PrivateInheritedExportFromMefCatalog_IsNotRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// component is available in MefCatalog
-				var id = new ImportDefinition(def => def.Metadata.ContainsKey("ComponentInterface"), "UniqueName_MefSample6", ImportCardinality.ExactlyOne, false, false);
-				var exports = MefCatalog.GetExports(id);
-				Assert.IsNotNull(exports);
-				Assert.AreEqual(1, exports.Count());
-
-				// component is not registered in Zyan ComponentCatalog
-				Assert.Throws<KeyNotFoundException>(() =>
-					cat.GetRegistration("UniqueName_MefSample6"));
-			}
-		}
-
-		[TestMethod]
-		public void PrivateInheritedExportFromFromMefContainer_IsNotRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// component is available in MefContainer
-				var obj = MefContainer.GetExport<IMefSample6>("UniqueName_MefSample6").Value;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample6>(obj);
-
-				// component is not registered in Zyan ComponentCatalog
-				Assert.Throws<KeyNotFoundException>(() =>
-					cat.GetRegistration("UniqueName_MefSample6"));
-			}
-		}
-
-		[TestMethod]
-		public void ZyanInterfaceFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration(typeof(IMefSample7));
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent<IMefSample7>();
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample7>(obj);
-				Assert.AreEqual(1, MefSample7.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample7.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void ZyanInterfaceFromFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration(typeof(IMefSample7));
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent<IMefSample7>();
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample7>(obj);
-				Assert.AreEqual(1, MefSample7.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample7.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void NamedZyanInterfaceFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample8");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample8>(obj);
-				Assert.AreEqual(1, MefSample8.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample8.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void NamedZyanInterfaceFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample8");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample8>(obj);
-				Assert.AreEqual(1, MefSample8.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample8.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void SharedZyanComponentFromMefCatalog_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample9");
-				Assert.IsNotNull(reg);
-				Assert.AreEqual(ActivationType.Singleton, reg.ActivationType);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample9>(obj);
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-
-				// make sure component instance is not cleaned up
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-
-				// make sure component instance is not disposed with catalog
-				cat.Dispose();
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void SharedZyanComponentFromMefContainer_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample9");
-				Assert.IsNotNull(reg);
-				Assert.AreEqual(ActivationType.Singleton, reg.ActivationType);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample9>(obj);
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-
-				// make sure component instance is not cleaned up
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-
-				// make sure component instance is not disposed with catalog
-				cat.Dispose();
-				Assert.AreNotEqual(0, MefSample9.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void IEntitySourceFromMefContainer_IsRegisteredAsIs()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample10");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample10") as IEntitySource;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample10>(obj);
-				Assert.AreEqual(1, MefSample10.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample10.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void IObjectSourceFromMefContainer_IsRegisteredAsIs()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample11");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample11") as IObjectSource;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample11>(obj);
-				Assert.AreEqual(1, MefSample11.InstanceCount);
-
-				// clean up component instance
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(0, MefSample11.InstanceCount);
-			}
-		}
-
-		[TestMethod]
-		public void MixedComponent_IsRegistered()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefContainer);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample12");
-				Assert.IsNotNull(reg);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample12") as IMefSample12;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample12>(obj);
-			}
-		}
-
-		[TestMethod]
-		public void ZyanComponentWithSharedPolicyAttribute_IsRegisteredAsSingleton()
-		{
-			using (var cat = new ComponentCatalog())
-			{
-				cat.RegisterComponents(MefCatalog);
-
-				// get component registration
-				var reg = cat.GetRegistration("UniqueName_MefSample13");
-				Assert.IsNotNull(reg);
-				Assert.AreEqual(ActivationType.Singleton, reg.ActivationType);
-
-				// get component instance
-				var obj = cat.GetComponent("UniqueName_MefSample13") as IMefSample;
-				Assert.IsNotNull(obj);
-				AssertEx.IsInstanceOf<MefSample13>(obj);
-				var ms13 = (MefSample13)obj;
-				var guid = ms13.Guid;
-
-				// make sure component instance is not cleaned up
-				cat.CleanUpComponentInstance(reg, obj);
-				Assert.AreEqual(guid, ms13.Guid);
-
-				// make sure component instance is not disposed with component catalog
-				cat.Dispose();
-				Assert.AreEqual(guid, ms13.Guid);
-			}
-		}
-	}
+    public interface IMefSample
+    {
+    }
+
+    [ZyanComponent(typeof(IMefSample))]
+    public class MefSample1 : IMefSample, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample1() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [ZyanComponent("UniqueName_MefSample2", typeof(IMefSample))]
+    public class MefSample2 : IMefSample, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample2() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [Export("UniqueName_MefSample3", typeof(IMefSample))]
+    [ExportMetadata("ComponentInterface", typeof(IMefSample))]
+    public class MefSample3 : IMefSample, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample3() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [Export("UniqueName_MefSample4", typeof(IMefSample))]
+    [ExportMetadata("ComponentInterface", typeof(IMefSample))]
+    [ExportMetadata("IsPublished", false)]
+    public class MefSample4 : IMefSample
+    {
+    }
+
+    [InheritedExport("UniqueName_MefSample5")]
+    [ExportMetadata("ComponentInterface", typeof(IMefSample5))]
+    public interface IMefSample5
+    {
+    }
+
+    public class MefSample5 : IMefSample5, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample5() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [InheritedExport("UniqueName_MefSample6")]
+    [ExportMetadata("ComponentInterface", typeof(IMefSample6))]
+    [ExportMetadata("IsPublished", false)]
+    public interface IMefSample6
+    {
+    }
+
+    public class MefSample6 : IMefSample6
+    {
+    }
+
+    [ZyanInterface(typeof(IMefSample7))]
+    public interface IMefSample7
+    {
+    }
+
+    public class MefSample7 : IMefSample7, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample7() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [ZyanInterface("UniqueName_MefSample8", typeof(IMefSample8))]
+    public interface IMefSample8
+    {
+    }
+
+    public class MefSample8 : IMefSample8, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample8() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [ZyanComponent("UniqueName_MefSample9", typeof(IMefSample))]
+    [PartCreationPolicy(CreationPolicy.Shared)]
+    public class MefSample9 : IMefSample, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample9() => Interlocked.Increment(ref instanceCount);
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [ZyanComponent("UniqueName_MefSample10", typeof(IEntitySource))]
+    public class MefSample10 : IEntitySource, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample10() => Interlocked.Increment(ref instanceCount);
+
+        public IQueryable<T> Get<T>() where T : class => throw new NotImplementedException();
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    [ZyanComponent("UniqueName_MefSample11", typeof(IObjectSource))]
+    public class MefSample11 : IObjectSource, IDisposable
+    {
+        private static int instanceCount;
+
+        public static int InstanceCount => instanceCount;
+
+        public MefSample11() => Interlocked.Increment(ref instanceCount);
+
+        public IEnumerable<T> Get<T>() where T : class => throw new NotImplementedException();
+
+        public void Dispose()
+        {
+            GC.SuppressFinalize(this);
+            Interlocked.Decrement(ref instanceCount);
+        }
+    }
+
+    public interface IMefSample12
+    {
+        void DoSomething();
+
+        IQueryable<T> GetTable<T>() where T : class, new();
+
+        IEnumerable<T> GetList<T>() where T : class, new();
+    }
+
+    [ZyanComponent("UniqueName_MefSample12", typeof(IMefSample12))]
+    public class MefSample12 : IMefSample12
+    {
+        public void DoSomething()
+        {
+        }
+
+        public IQueryable<T> GetTable<T>() where T : class, new() => new T[10].AsQueryable();
+
+        public IEnumerable<T> GetList<T>() where T : class, new() => new T[5];
+    }
+
+    [ZyanComponent("UniqueName_MefSample13", typeof(IMefSample))]
+    [PartCreationPolicy(CreationPolicy.Shared)]
+    public class MefSample13 : IMefSample, IDisposable
+    {
+        public Guid Guid = Guid.NewGuid();
+
+        public void Dispose() => Guid = Guid.Empty;
+    }
+
+    private readonly MefServerFixture _fixture;
+
+    public MefServerTests(MefServerFixture fixture) => _fixture = fixture;
+
+    [Fact]
+    public void ZyanComponentFromMefCatalog_IsRegisteredAsSingleCall()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration(typeof(IMefSample));
+        Assert.NotNull(reg);
+        Assert.Equal(ActivationType.SingleCall, reg.ActivationType);
+
+        var obj = cat.GetComponent<IMefSample>();
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample1>(obj);
+        Assert.Equal(1, MefSample1.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample1.InstanceCount);
+    }
+
+    [Fact]
+    public void ZyanComponentFromMefContainer_IsRegisteredAsSingleCall()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration(typeof(IMefSample));
+        Assert.NotNull(reg);
+        Assert.Equal(ActivationType.SingleCall, reg.ActivationType);
+
+        var obj = cat.GetComponent<IMefSample>();
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample1>(obj);
+        Assert.Equal(1, MefSample1.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample1.InstanceCount);
+    }
+
+    [Fact]
+    public void NamedZyanComponentFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample2");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample2>(obj);
+        Assert.Equal(1, MefSample2.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample2.InstanceCount);
+    }
+
+    [Fact]
+    public void NamedZyanComponentFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample2");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample2>(obj);
+        Assert.Equal(1, MefSample2.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample2.InstanceCount);
+    }
+
+    [Fact]
+    public void ExportedPartFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample3");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample3>(obj);
+        Assert.Equal(1, MefSample3.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample3.InstanceCount);
+    }
+
+    [Fact]
+    public void ExportedPartFromFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample3");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample3>(obj);
+        Assert.Equal(1, MefSample3.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample3.InstanceCount);
+    }
+
+    [Fact]
+    public void PrivateExportedPartFromMefCatalog_IsNotRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var id = new ImportDefinition(
+            def => def.Metadata.ContainsKey("ComponentInterface"),
+            "UniqueName_MefSample4",
+            ImportCardinality.ExactlyOne, false, false);
+        var exports = _fixture.MefCatalog.GetExports(id);
+        Assert.NotNull(exports);
+        Assert.Equal(1, exports.Count());
+
+        Assert.Throws<KeyNotFoundException>(() =>
+            cat.GetRegistration("UniqueName_MefSample4"));
+    }
+
+    [Fact]
+    public void PrivateExportedPartFromFromMefContainer_IsNotRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var obj = _fixture.MefContainer.GetExport<IMefSample>("UniqueName_MefSample4").Value;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample4>(obj);
+
+        Assert.Throws<KeyNotFoundException>(() =>
+            cat.GetRegistration("UniqueName_MefSample4"));
+    }
+
+    [Fact]
+    public void InheritedExportFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample5");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample5>(obj);
+        Assert.Equal(1, MefSample5.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample5.InstanceCount);
+    }
+
+    [Fact]
+    public void InheritedExportFromFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample5");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample5>(obj);
+        Assert.Equal(1, MefSample5.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample5.InstanceCount);
+    }
+
+    [Fact]
+    public void PrivateInheritedExportFromMefCatalog_IsNotRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var id = new ImportDefinition(
+            def => def.Metadata.ContainsKey("ComponentInterface"),
+            "UniqueName_MefSample6",
+            ImportCardinality.ExactlyOne, false, false);
+        var exports = _fixture.MefCatalog.GetExports(id);
+        Assert.NotNull(exports);
+        Assert.Equal(1, exports.Count());
+
+        Assert.Throws<KeyNotFoundException>(() =>
+            cat.GetRegistration("UniqueName_MefSample6"));
+    }
+
+    [Fact]
+    public void PrivateInheritedExportFromFromMefContainer_IsNotRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var obj = _fixture.MefContainer.GetExport<IMefSample6>("UniqueName_MefSample6").Value;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample6>(obj);
+
+        Assert.Throws<KeyNotFoundException>(() =>
+            cat.GetRegistration("UniqueName_MefSample6"));
+    }
+
+    [Fact]
+    public void ZyanInterfaceFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration(typeof(IMefSample7));
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent<IMefSample7>();
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample7>(obj);
+        Assert.Equal(1, MefSample7.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample7.InstanceCount);
+    }
+
+    [Fact]
+    public void ZyanInterfaceFromFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration(typeof(IMefSample7));
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent<IMefSample7>();
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample7>(obj);
+        Assert.Equal(1, MefSample7.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample7.InstanceCount);
+    }
+
+    [Fact]
+    public void NamedZyanInterfaceFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample8");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample8>(obj);
+        Assert.Equal(1, MefSample8.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample8.InstanceCount);
+    }
+
+    [Fact]
+    public void NamedZyanInterfaceFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample8");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample8>(obj);
+        Assert.Equal(1, MefSample8.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample8.InstanceCount);
+    }
+
+    [Fact]
+    public void SharedZyanComponentFromMefCatalog_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample9");
+        Assert.NotNull(reg);
+        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+
+        var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample9>(obj);
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+
+        cat.Dispose();
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+    }
+
+    [Fact]
+    public void SharedZyanComponentFromMefContainer_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample9");
+        Assert.NotNull(reg);
+        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+
+        var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample9>(obj);
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+
+        cat.Dispose();
+        Assert.NotEqual(0, MefSample9.InstanceCount);
+    }
+
+    [Fact]
+    public void IEntitySourceFromMefContainer_IsRegisteredAsIs()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample10");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample10") as IEntitySource;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample10>(obj);
+        Assert.Equal(1, MefSample10.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample10.InstanceCount);
+    }
+
+    [Fact]
+    public void IObjectSourceFromMefContainer_IsRegisteredAsIs()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample11");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample11") as IObjectSource;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample11>(obj);
+        Assert.Equal(1, MefSample11.InstanceCount);
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(0, MefSample11.InstanceCount);
+    }
+
+    [Fact]
+    public void MixedComponent_IsRegistered()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefContainer);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample12");
+        Assert.NotNull(reg);
+
+        var obj = cat.GetComponent("UniqueName_MefSample12") as IMefSample12;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample12>(obj);
+    }
+
+    [Fact]
+    public void ZyanComponentWithSharedPolicyAttribute_IsRegisteredAsSingleton()
+    {
+        using var cat = new ComponentCatalog();
+        cat.RegisterComponents(_fixture.MefCatalog);
+
+        var reg = cat.GetRegistration("UniqueName_MefSample13");
+        Assert.NotNull(reg);
+        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+
+        var obj = cat.GetComponent("UniqueName_MefSample13") as IMefSample;
+        Assert.NotNull(obj);
+        Assert.IsAssignableFrom<MefSample13>(obj);
+        var ms13 = (MefSample13)obj;
+        var guid = ms13.Guid;
+
+        cat.CleanUpComponentInstance(reg, obj);
+        Assert.Equal(guid, ms13.Guid);
+
+        cat.Dispose();
+        Assert.Equal(guid, ms13.Guid);
+    }
+
+    public class MefServerFixture : IDisposable
+    {
+        public ComposablePartCatalog MefCatalog { get; }
+        public CompositionContainer MefContainer { get; }
+
+        public MefServerFixture()
+        {
+            MefCatalog = new AssemblyCatalog(typeof(MefServerTests).Assembly);
+            MefContainer = new CompositionContainer(MefCatalog);
+        }
+
+        public void Dispose() => MefContainer?.Dispose();
+    }
 }
-
-#endif
