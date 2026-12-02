@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.ComponentModel.Composition.Primitives;
-using Zyan.Communication.Toolbox;
 
 namespace Zyan.Communication.Composition;
 
@@ -38,10 +37,7 @@ public class ZyanCatalog : ComposablePartCatalog
     /// <param name="keepSynchronizationContext">Keep synchronization context for the callbacks and event handlers.</param>
     public ZyanCatalog(ZyanConnection connection, bool transferTransactions, bool keepSynchronizationContext)
     {
-        if (connection == null)
-            throw new ArgumentNullException("connection");
-
-        Connection = connection;
+        Connection = connection ?? throw new ArgumentNullException("connection");
         ImplicitTransactionTransfer = transferTransactions;
         KeepSynchronizationContext = keepSynchronizationContext;
     }
@@ -83,12 +79,15 @@ public class ZyanCatalog : ComposablePartCatalog
                 {
                     if (innerParts == null)
                     {
-                        //innerParts = new List<ZyanComposablePartDefinition>();
-                        //foreach (var component in Connection.RemoteDispatcher.GetRegisteredComponents())
-                        //{
-                        //    var part = new ZyanComposablePartDefinition(Connection, component.InterfaceName, component.UniqueName, ImplicitTransactionTransfer, KeepSynchronizationContext);
-                        //    innerParts.Add(part);
-                        //}
+                        using var invoker = Connection.CreateInvoker<IComponentRegistry>();
+                        var components = invoker.Invoke(s => s.GetRegisteredComponents());
+
+                        innerParts = new List<ZyanComposablePartDefinition>();
+                        foreach (var component in components)
+                        {
+                            var part = new ZyanComposablePartDefinition(Connection, component.InterfaceName, component.UniqueName, ImplicitTransactionTransfer, KeepSynchronizationContext);
+                            innerParts.Add(part);
+                        }
                     }
                 }
             }

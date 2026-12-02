@@ -2,6 +2,7 @@
 using CoreRemoting;
 using CoreRemoting.DependencyInjection;
 using CoreRemoting.Serialization.Binary;
+using Zyan.Communication.Composition;
 using Zyan.Communication.DependencyInjection;
 using Zyan.Communication.SessionMgmt;
 using Zyan.Communication.Toolbox;
@@ -45,6 +46,12 @@ public partial class ZyanComponentHost : IDisposable
         // start up the server as specified in the config
         RemotingServer = new RemotingServer(Config);
         AttachRemotingServerEvents();
+
+        // register system services
+        RegisterComponent<IComponentRegistry, ComponentRegistry>(
+            nameof(ComponentRegistry),
+            new ComponentRegistry(Config.DependencyInjectionContainer));
+
         if (Config.AutoStart)
         {
             RemotingServer.Start();
@@ -111,7 +118,7 @@ public partial class ZyanComponentHost : IDisposable
     /// <param name="serviceInstance">Component instance</param>
     public ZyanComponentHost RegisterComponent<TInterface, TService>(string uniqueName, TService serviceInstance)
         where TInterface : class
-        where TService : class, TInterface, new()
+        where TService : class, TInterface
     {
         Container.RegisterService<TInterface>(() => serviceInstance, ServiceLifetime.Singleton, uniqueName);
         Container.RegisterQueryableMethods<TInterface, TService>(ServiceLifetime.SingleCall, uniqueName);

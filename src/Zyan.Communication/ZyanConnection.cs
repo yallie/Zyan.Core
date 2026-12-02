@@ -55,17 +55,9 @@ public class ZyanConnection : IDisposable
     /// Creates a local proxy object of a specified remote component.
     /// </summary>
     /// <typeparam name="T">Remote component interface type</typeparam>
-    /// <returns>Proxy</returns>
-    public T CreateProxy<T>() =>
-        RemotingClient.CreateProxy<T>();
-
-    /// <summary>
-    /// Creates a local proxy object of a specified remote component.
-    /// </summary>
-    /// <typeparam name="T">Remote component interface type</typeparam>
     /// <param name="uniqueName">Unique component name</param>
     /// <returns>Proxy</returns>
-    public T CreateProxy<T>(string uniqueName) =>
+    public T CreateProxy<T>(string uniqueName = "") =>
         RemotingClient.CreateProxy<T>(uniqueName);
 
     /// <summary>
@@ -74,4 +66,14 @@ public class ZyanConnection : IDisposable
     /// <param name="proxy">Proxy to disconnect.</param>
     public void ShutdownProxy(object proxy) =>
         RemotingClient.ShutdownProxy(proxy);
+
+    /// <summary>
+    /// Creates a service invoker that provides access to remoting
+    /// services without generating a proxy.
+    /// </summary>
+    /// <typeparam name="T">Remote component interface type</typeparam>
+    /// <param name="uniqueName">Unique component name</param>
+    /// <returns>Service invoker</returns>
+    public IServiceInvoker<T> CreateInvoker<T>(string uniqueName = "") where T: class =>
+        RemotingClient.CreateInvoker<T>(uniqueName);
 }
