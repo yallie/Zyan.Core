@@ -6,8 +6,8 @@ using System.ComponentModel.Composition.Primitives;
 using System.Linq;
 using System.Threading;
 using Xunit;
-using Zyan.Communication;
 using Zyan.Communication.Composition;
+using Zyan.Communication.DependencyInjection;
 using Zyan.InterLinq;
 
 namespace Zyan.Tests;
@@ -232,15 +232,19 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         public void Dispose() => Guid = Guid.Empty;
     }
 
-    private readonly MefServerFixture _fixture;
+    private MefServerFixture Fixture { get; }
 
-    public MefServerTests(MefServerFixture fixture) => _fixture = fixture;
+    public MefServerTests(MefServerFixture fixture) => Fixture = fixture;
+
+    public class ComponentCatalog : DryIocAdapter
+    {
+    }
 
     [Fact]
     public void ZyanComponentFromMefCatalog_IsRegisteredAsSingleCall()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration(typeof(IMefSample));
         Assert.NotNull(reg);
@@ -259,7 +263,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ZyanComponentFromMefContainer_IsRegisteredAsSingleCall()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration(typeof(IMefSample));
         Assert.NotNull(reg);
@@ -278,7 +282,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void NamedZyanComponentFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample2");
         Assert.NotNull(reg);
@@ -296,7 +300,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void NamedZyanComponentFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample2");
         Assert.NotNull(reg);
@@ -314,7 +318,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ExportedPartFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample3");
         Assert.NotNull(reg);
@@ -332,7 +336,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ExportedPartFromFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample3");
         Assert.NotNull(reg);
@@ -350,13 +354,13 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void PrivateExportedPartFromMefCatalog_IsNotRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var id = new ImportDefinition(
             def => def.Metadata.ContainsKey("ComponentInterface"),
             "UniqueName_MefSample4",
             ImportCardinality.ExactlyOne, false, false);
-        var exports = _fixture.MefCatalog.GetExports(id);
+        var exports = Fixture.MefCatalog.GetExports(id);
         Assert.NotNull(exports);
         Assert.Equal(1, exports.Count());
 
@@ -368,9 +372,9 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void PrivateExportedPartFromFromMefContainer_IsNotRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
-        var obj = _fixture.MefContainer.GetExport<IMefSample>("UniqueName_MefSample4").Value;
+        var obj = Fixture.MefContainer.GetExport<IMefSample>("UniqueName_MefSample4").Value;
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample4>(obj);
 
@@ -382,7 +386,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void InheritedExportFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample5");
         Assert.NotNull(reg);
@@ -400,7 +404,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void InheritedExportFromFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample5");
         Assert.NotNull(reg);
@@ -418,13 +422,13 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void PrivateInheritedExportFromMefCatalog_IsNotRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var id = new ImportDefinition(
             def => def.Metadata.ContainsKey("ComponentInterface"),
             "UniqueName_MefSample6",
             ImportCardinality.ExactlyOne, false, false);
-        var exports = _fixture.MefCatalog.GetExports(id);
+        var exports = Fixture.MefCatalog.GetExports(id);
         Assert.NotNull(exports);
         Assert.Equal(1, exports.Count());
 
@@ -436,9 +440,9 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void PrivateInheritedExportFromFromMefContainer_IsNotRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
-        var obj = _fixture.MefContainer.GetExport<IMefSample6>("UniqueName_MefSample6").Value;
+        var obj = Fixture.MefContainer.GetExport<IMefSample6>("UniqueName_MefSample6").Value;
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample6>(obj);
 
@@ -450,7 +454,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ZyanInterfaceFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration(typeof(IMefSample7));
         Assert.NotNull(reg);
@@ -468,7 +472,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ZyanInterfaceFromFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration(typeof(IMefSample7));
         Assert.NotNull(reg);
@@ -486,7 +490,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void NamedZyanInterfaceFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample8");
         Assert.NotNull(reg);
@@ -504,7 +508,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void NamedZyanInterfaceFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample8");
         Assert.NotNull(reg);
@@ -522,7 +526,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void SharedZyanComponentFromMefCatalog_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample9");
         Assert.NotNull(reg);
@@ -544,7 +548,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void SharedZyanComponentFromMefContainer_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample9");
         Assert.NotNull(reg);
@@ -566,7 +570,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void IEntitySourceFromMefContainer_IsRegisteredAsIs()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample10");
         Assert.NotNull(reg);
@@ -584,7 +588,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void IObjectSourceFromMefContainer_IsRegisteredAsIs()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample11");
         Assert.NotNull(reg);
@@ -602,7 +606,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void MixedComponent_IsRegistered()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefContainer);
+        cat.RegisterComponents(Fixture.MefContainer);
 
         var reg = cat.GetRegistration("UniqueName_MefSample12");
         Assert.NotNull(reg);
@@ -616,7 +620,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public void ZyanComponentWithSharedPolicyAttribute_IsRegisteredAsSingleton()
     {
         using var cat = new ComponentCatalog();
-        cat.RegisterComponents(_fixture.MefCatalog);
+        cat.RegisterComponents(Fixture.MefCatalog);
 
         var reg = cat.GetRegistration("UniqueName_MefSample13");
         Assert.NotNull(reg);
@@ -638,6 +642,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
     public class MefServerFixture : IDisposable
     {
         public ComposablePartCatalog MefCatalog { get; }
+
         public CompositionContainer MefContainer { get; }
 
         public MefServerFixture()
@@ -646,6 +651,6 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
             MefContainer = new CompositionContainer(MefCatalog);
         }
 
-        public void Dispose() => MefContainer?.Dispose();
+        public void Dispose() => MefContainer.Dispose();
     }
 }

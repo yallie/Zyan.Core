@@ -11,16 +11,16 @@
 + Asynchronous transport channel interfaces
 + Replace WebsocketSharp with System.Net.Websockets
 + Session management
-- Session variables
++ Session variables
 + ZyanHost events: Before/After/Invoke/Logon/Etc
 + Support for AuthenticationNotRequired flag
 + Customizable client-side proxies, needed for InterLINQ and interception/caching
-- Method call interception and caching
++ Method call interception and caching
 - Reconnecting clients after server restart
 - Reconnecting clients after changing the current network
 - Reconnecting clients after short connection loss
 - Reconnecting clients after longer connection loss
-- Call context for progress tracking/cancelling
++ Call context for progress tracking/cancelling
 + Delegate parameters https://gist.github.com/yallie/d39a2e81106dc5572f1e2b5f519510eb
 - Stream parameters (if possible) https://gist.github.com/yallie/7767323
 + DryIoc server side support: server call scope

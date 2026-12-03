@@ -1,7 +1,6 @@
 ﻿using System;
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
-using System.Runtime.Remoting;
 using CoreRemoting.Channels.Null;
 using CoreRemoting.ClassicRemotingApi;
 using Xunit;
@@ -49,17 +48,15 @@ public class MefClientTests : TestBase
         public IMefClientSample Sample2 { get; set; }
     }
 
-    protected override ZyanComponentHostConfig HostConfig =>
-        Set(base.HostConfig, c =>
-        {
-            c.Channel = new NullServerChannel();
-        });
+    protected override ZyanComponentHostConfig HostConfig => Set(base.HostConfig, c =>
+	{
+		c.Channel = new NullServerChannel();
+	});
 
-    protected override ZyanConnectionConfig ConnConfig =>
-        Set(base.ConnConfig, c =>
-        {
-            c.Channel = new NullClientChannel();
-        });
+    protected override ZyanConnectionConfig ConnConfig => Set(base.ConnConfig, c =>
+	{
+		c.Channel = new NullClientChannel();
+	});
 
     private ZyanComponentHost CreateHost() =>
         new ZyanComponentHost(HostConfig)
@@ -74,7 +71,7 @@ public class MefClientTests : TestBase
     {
         using var host = CreateHost();
         using var conn = new ZyanConnection(ConnConfig);
-        var container = CreateContainer(conn);
+        using var container = CreateContainer(conn);
 
         var consumer = new MefClientConsumer();
         container.ComposeParts(consumer);
@@ -92,7 +89,7 @@ public class MefClientTests : TestBase
     {
         using var host = CreateHost();
         using var conn = new ZyanConnection(ConnConfig);
-        var container = CreateContainer(conn);
+        using var container = CreateContainer(conn);
 
         var consumer = new MefClientConsumer();
         container.ComposeParts(consumer);

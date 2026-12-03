@@ -29,4 +29,8 @@
     <ProjectReference Include="..\..\src\Zyan.Communication\Zyan.Communication.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+  </ItemGroup>
+
 </Project>
