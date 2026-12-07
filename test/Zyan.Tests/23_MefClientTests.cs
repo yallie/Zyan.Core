@@ -1,11 +1,14 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
+using CoreRemoting;
 using CoreRemoting.Channels.Null;
 using CoreRemoting.ClassicRemotingApi;
 using Xunit;
 using Zyan.Communication;
 using Zyan.Communication.Composition;
+using Zyan.Tests.Tools;
 
 namespace Zyan.Tests;
 
@@ -19,6 +22,10 @@ public class MefClientTests : TestBase
         string GetVersion();
 
         T GetValue<T>(string value);
+
+        T Echo<T>(T value);
+
+        void Throw(string message);
     }
 
     public class MefClientSample : IMefClientSample
@@ -28,6 +35,10 @@ public class MefClientTests : TestBase
         public string GetVersion() => Version;
 
         public T GetValue<T>(string value) => (T)(object)Convert.ChangeType(value, typeof(T));
+
+        public T Echo<T>(T value) => value;
+
+        public void Throw(string message) => throw new InvalidOperationException(message);
     }
 
     public class MefClientSample2 : IMefClientSample
@@ -37,6 +48,10 @@ public class MefClientTests : TestBase
         public string GetVersion() => Version;
 
         public T GetValue<T>(string value) => (T)(object)Convert.ChangeType(value.Substring(0, 1), typeof(T));
+
+        public T Echo<T>(T value) => value;
+
+        public void Throw(string message) => throw new InvalidOperationException(message);
     }
 
     public class MefClientConsumer
@@ -48,15 +63,27 @@ public class MefClientTests : TestBase
         public IMefClientSample Sample2 { get; set; }
     }
 
+    public class MefClientConsumerMany
+    {
+        [ImportMany]
+        public IEnumerable<IMefClientSample> Samples { get; set; }
+    }
+
+    public class MefClientConsumerMissingImport
+    {
+        [Import("Nonexistent")]
+        public IMefClientSample Sample { get; set; }
+    }
+
     protected override ZyanComponentHostConfig HostConfig => Set(base.HostConfig, c =>
-	{
-		c.Channel = new NullServerChannel();
-	});
+    {
+        c.Channel = new NullServerChannel();
+    });
 
     protected override ZyanConnectionConfig ConnConfig => Set(base.ConnConfig, c =>
-	{
-		c.Channel = new NullClientChannel();
-	});
+    {
+        c.Channel = new NullClientChannel();
+    });
 
     private ZyanComponentHost CreateHost() =>
         new ZyanComponentHost(HostConfig)
@@ -100,5 +127,71 @@ public class MefClientTests : TestBase
 
         Assert.Equal(MefClientSample2.Version, consumer.Sample2.GetVersion());
         Assert.Equal(9, consumer.Sample2.GetValue<int>("98765"));
+    }
+
+    [Fact]
+    public void GenericMethod_WorksForDifferentTypes()
+    {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        using var container = CreateContainer(conn);
+
+        var consumer = new MefClientConsumer();
+        container.ComposeParts(consumer);
+
+        Assert.Equal("hello", consumer.Sample.Echo("hello"));
+        Assert.Equal(42, consumer.Sample.Echo(42));
+        Assert.Equal(3.14, consumer.Sample.Echo(3.14));
+
+        var dt = new DateTime(2024, 1, 15, 10, 30, 0, DateTimeKind.Utc);
+        Assert.Equal(dt, consumer.Sample.Echo(dt));
+
+        var guid = Guid.NewGuid();
+        Assert.Equal(guid, consumer.Sample.Echo(guid));
+    }
+
+    [Fact]
+    public void ImportMany_CollectsMatchingContractExports()
+    {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        using var container = CreateContainer(conn);
+
+        var consumer = new MefClientConsumerMany();
+        container.ComposeParts(consumer);
+
+        // Only the unnamed registration matches the contract name of IMefClientSample;
+        // the named "AnotherComponent" export uses a different contract name.
+        var sample = Assert.Single(consumer.Samples);
+        Assert.Equal(MefClientSample.Version, sample.GetVersion());
+    }
+
+    [Fact]
+    public void ServerException_ReachesClientThroughMefProxy()
+    {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        using var container = CreateContainer(conn);
+
+        var consumer = new MefClientConsumer();
+        container.ComposeParts(consumer);
+
+        var ex = Assert.Throws<RemoteInvocationException>(() =>
+            consumer.Sample.Throw("boom"));
+
+        Assert.NotNull(ex);
+        Assert.IsType<RemoteInvocationException>(ex);
+        Assert.Contains("boom", ex.Message);
+    }
+
+    [Fact]
+    public void MissingImport_ThrowsCompositionException()
+    {
+        using var host = CreateHost();
+        using var conn = new ZyanConnection(ConnConfig);
+        using var container = CreateContainer(conn);
+
+        var consumer = new MefClientConsumerMissingImport();
+        Assert.ThrowsAny<CompositionException>(() => container.ComposeParts(consumer));
     }
 }

@@ -371,7 +371,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
             ImportCardinality.ExactlyOne, false, false);
         var exports = Fixture.MefCatalog.GetExports(id);
         Assert.NotNull(exports);
-        Assert.Equal(1, exports.Count());
+        Assert.Single(exports);
 
         // component is not registered in the dependency injection container
         Assert.False(cat.IsRegistered<IMefSample>("UniqueName_MefSample4"));
@@ -443,7 +443,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
             ImportCardinality.ExactlyOne, false, false);
         var exports = Fixture.MefCatalog.GetExports(id);
         Assert.NotNull(exports);
-        Assert.Equal(1, exports.Count());
+        Assert.Single(exports);
 
         // component is not registered in the dependency injection container
         Assert.False(cat.IsRegistered<IMefSample6>("UniqueName_MefSample6"));

@@ -6,12 +6,13 @@ using System.Linq;
 using System.Reflection;
 using Castle.DynamicProxy;
 using CoreRemoting.DependencyInjection;
+using Zyan.Communication.Toolbox;
 
 namespace Zyan.Communication.Composition;
 
 // Shortcut name for registration method delegate
 using ComponentRegistrationDelegate = Action<IDependencyInjectionContainer, ComposablePartCatalog, CompositionContainer, string, ServiceLifetime>;
-using IAnyInterface = IDependencyInjectionContainer;
+using IAnyInterface = ICloneable;
 
 /// <summary>
 /// Server-side MEF integration
