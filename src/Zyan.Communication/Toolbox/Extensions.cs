@@ -261,17 +261,15 @@ public static partial class Extensions
     /// Registers queryable methods of the given service.
     /// </summary>
     /// <typeparam name="TInterface">Service interface</typeparam>
-    /// <typeparam name="TService">Service implementation</typeparam>
     /// <param name="container">Container</param>
     /// <param name="lifetime">Service lifetime</param>
     /// <param name="uniqueName">Service unique name</param>
     /// <returns></returns>
-    internal static IDependencyInjectionContainer RegisterQueryableMethods<TInterface, TService>(
+    internal static IDependencyInjectionContainer RegisterQueryableMethods<TInterface>(
         this IDependencyInjectionContainer container,
         ServiceLifetime lifetime = ServiceLifetime.SingleCall,
         string uniqueName = "")
         where TInterface : class
-        where TService : class, TInterface
     {
         foreach (var mi in typeof(TInterface).GetMethods())
         {

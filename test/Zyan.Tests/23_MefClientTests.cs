@@ -182,6 +182,11 @@ public class MefClientTests : TestBase
         Assert.NotNull(ex);
         Assert.IsType<RemoteInvocationException>(ex);
         Assert.Contains("boom", ex.Message);
+
+        var ix = ex.InnerException;
+        Assert.NotNull(ix);
+        Assert.IsType<InvalidOperationException>(ix);
+        Assert.Equal("boom", ix.Message);
     }
 
     [Fact]

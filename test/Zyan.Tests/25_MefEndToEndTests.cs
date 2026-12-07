@@ -7,7 +7,6 @@ using CoreRemoting.Channels.Null;
 using Xunit;
 using Zyan.Communication;
 using Zyan.Communication.Composition;
-using Zyan.Tests.Tools;
 
 namespace Zyan.Tests;
 
@@ -163,8 +162,13 @@ public class MefEndToEndTests : TestBase
             app.Calculator.Throw("boom"));
 
         Assert.NotNull(ex);
-        Assert.IsType<InvalidOperationException>(ex);
-        Assert.Equal("boom", ex.Message);
+        Assert.IsType<RemoteInvocationException>(ex);
+        Assert.Contains("boom", ex.Message);
+
+        var ix = ex.InnerException;
+        Assert.NotNull(ix);
+        Assert.IsType<InvalidOperationException>(ix);
+        Assert.Equal("boom", ix.Message);
     }
 
     [Fact]

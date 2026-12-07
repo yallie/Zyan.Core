@@ -88,7 +88,24 @@ public partial class ZyanComponentHost : IDisposable
         where TService : class, TInterface, new()
     {
         Container.RegisterService<TInterface, TService>(serviceLifetime, uniqueName);
-        Container.RegisterQueryableMethods<TInterface, TService>(serviceLifetime, uniqueName);
+        Container.RegisterQueryableMethods<TInterface>(serviceLifetime, uniqueName);
+        return this;
+    }
+
+
+
+    /// <summary>
+    /// Registers a component in the component catalog.
+    /// </summary>
+    /// <typeparam name="TInterface">Component interface type</typeparam>
+    /// <typeparam name="TService">Component implementation type</typeparam>
+    /// <param name="serviceLifetime">Optional component lifetime</param>
+    /// <param name="uniqueName">Optional unique name</param>
+    public ZyanComponentHost RegisterComponent<TInterface>(Func<TInterface> factory, ServiceLifetime serviceLifetime = ServiceLifetime.Scoped, string uniqueName = "")
+        where TInterface : class
+    {
+        Container.RegisterService(factory, serviceLifetime, uniqueName);
+        Container.RegisterQueryableMethods<TInterface>(serviceLifetime, uniqueName);
         return this;
     }
 
@@ -104,7 +121,7 @@ public partial class ZyanComponentHost : IDisposable
         where TService : class, TInterface, new()
     {
         Container.RegisterService<TInterface, TService>(ServiceLifetime.SingleCall, uniqueName);
-        Container.RegisterQueryableMethods<TInterface, TService>(ServiceLifetime.SingleCall, uniqueName);
+        Container.RegisterQueryableMethods<TInterface>(ServiceLifetime.SingleCall, uniqueName);
         return this;
     }
 
@@ -120,7 +137,7 @@ public partial class ZyanComponentHost : IDisposable
         where TService : class, TInterface
     {
         Container.RegisterService<TInterface>(() => serviceInstance, ServiceLifetime.Singleton, uniqueName);
-        Container.RegisterQueryableMethods<TInterface, TService>(ServiceLifetime.SingleCall, uniqueName);
+        Container.RegisterQueryableMethods<TInterface>(ServiceLifetime.SingleCall, uniqueName);
         return this;
     }
 
@@ -135,7 +152,7 @@ public partial class ZyanComponentHost : IDisposable
         where TService : class, TInterface, new()
     {
         Container.RegisterService<TInterface>(() => serviceInstance, ServiceLifetime.Singleton, "");
-        Container.RegisterQueryableMethods<TInterface, TService>(ServiceLifetime.SingleCall, "");
+        Container.RegisterQueryableMethods<TInterface>(ServiceLifetime.SingleCall, "");
         return this;
     }
 }
