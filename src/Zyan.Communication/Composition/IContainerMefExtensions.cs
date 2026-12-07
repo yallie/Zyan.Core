@@ -1,17 +1,18 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.ComponentModel.Composition;
 using System.ComponentModel.Composition.Hosting;
 using System.ComponentModel.Composition.Primitives;
 using System.Linq;
 using System.Reflection;
+using Castle.DynamicProxy;
 using CoreRemoting.DependencyInjection;
+using Zyan.Communication.Toolbox;
 
 namespace Zyan.Communication.Composition;
 
 // Shortcut name for registration method delegate
 using ComponentRegistrationDelegate = Action<IDependencyInjectionContainer, ComposablePartCatalog, CompositionContainer, string, ServiceLifetime>;
-using IAnyInterface = IDisposable;
+using IAnyInterface = ICloneable;
 
 /// <summary>
 /// Server-side MEF integration
@@ -21,15 +22,11 @@ public static class IContainerMefExtensions
     /// <summary>
     /// Registers all components in a MEF catalog attributed by "ComponentInterface" metadata tag.
     /// </summary>
-    /// <param name="host"><see cref="ZyanComponentHost"/> or <see cref="ComponentCatalog"/> instance.</param>
-    /// <param name="rootCatalog">Component catalog to register components.</param>
-    /// <param name="container">Optional root composition container used to instantiate components.</param>
     public static void RegisterComponents(this IDependencyInjectionContainer host, ComposablePartCatalog rootCatalog, CompositionContainer container = null)
     {
         var parentContainer = container ?? new CompositionContainer(rootCatalog, CompositionOptions.DisableSilentRejection);
         var nonSharedCatalog = new NonSharedPartsCatalog(rootCatalog);
 
-        // register exported components
         foreach (var part in rootCatalog.Parts)
         {
             host.RegisterComponents(nonSharedCatalog, parentContainer, part);
@@ -39,127 +36,146 @@ public static class IContainerMefExtensions
     /// <summary>
     /// Registers all components in a MEF container attributed by "ComponentInterface" metadata tag.
     /// </summary>
-    /// <param name="host"><see cref="ZyanComponentHost"/> or <see cref="ComponentCatalog"/> instance.</param>
-    /// <param name="container">Root composition container used to instantiate components.</param>
     public static void RegisterComponents(this IDependencyInjectionContainer host, CompositionContainer container)
     {
         var rootCatalog = container.Catalog;
         var nonSharedCatalog = new NonSharedPartsCatalog(rootCatalog);
 
-        // register exported components
         foreach (var part in container.Catalog.Parts)
         {
             host.RegisterComponents(nonSharedCatalog, container, part);
         }
     }
 
-    /// <summary>
-    /// Registers exports provided by ComposablePartDefinition as components.
-    /// </summary>
     static void RegisterComponents(this IDependencyInjectionContainer host, ComposablePartCatalog childCatalog, CompositionContainer parentContainer, ComposablePartDefinition partDefinition)
     {
         foreach (var export in partDefinition.ExportDefinitions.Where(def => def.IsZyanComponent()))
         {
             var type = export.Metadata[ZyanComponentAttribute.ComponentInterfaceKeyName] as Type;
-            if (type != null)
+            if (type == null)
             {
-                // treat shared parts as singletons (influences event handling in ZyanDispatcher)
-                var serviceLifetime = ServiceLifetime.SingleCall;
-                var creationPolicyKey = typeof(CreationPolicy).FullName;
-                if (export.Metadata.ContainsKey(creationPolicyKey))
-                {
-                    var creationPolicy = export.Metadata[creationPolicyKey];
-                    if (creationPolicy is CreationPolicy && (CreationPolicy)creationPolicy == CreationPolicy.Shared)
-                    {
-                        serviceLifetime = ServiceLifetime.Singleton;
-                    }
-                }
-
-                // register exported component
-                host.RegisterComponent(childCatalog, parentContainer, type, export.ContractName, serviceLifetime);
+                continue;
             }
+
+            // Treat shared parts as singletons (influences event handling in ZyanDispatcher)
+            var serviceLifetime = ServiceLifetime.SingleCall;
+            var creationPolicyKey = typeof(CreationPolicy).FullName;
+            if (export.Metadata.ContainsKey(creationPolicyKey))
+            {
+                var creationPolicy = export.Metadata[creationPolicyKey];
+                if (creationPolicy is CreationPolicy && (CreationPolicy)creationPolicy == CreationPolicy.Shared)
+                {
+                    serviceLifetime = ServiceLifetime.Singleton;
+                }
+            }
+
+            host.RegisterComponent(childCatalog, parentContainer, type, export.ContractName, serviceLifetime);
         }
     }
 
-    /// <summary>
-    /// MethodInfo for RegisterComponent{I} method, used to create generic method delegates.
-    /// </summary>
-    static MethodInfo RegisterComponentMethodInfo = new ComponentRegistrationDelegate(RegisterComponent<IAnyInterface>).Method.GetGenericMethodDefinition();
+    static readonly MethodInfo RegisterComponentMethodInfo =
+        new ComponentRegistrationDelegate(RegisterComponent<IAnyInterface>).Method.GetGenericMethodDefinition();
 
-    /// <summary>
-    /// Registers component implementing interface I. Component instance is provided by MEF container.
-    /// </summary>
     static void RegisterComponent<I>(this IDependencyInjectionContainer host, ComposablePartCatalog childCatalog, CompositionContainer parentContainer, string contractName, ServiceLifetime serviceLifetime)
         where I : class
     {
         var uniqueName = contractName ?? typeof(I).FullName;
 
-        // Singleton component instance is created in the parent container
+        // Singleton: resolved once from the parent container, lifetime is owned by MEF.
         if (serviceLifetime == ServiceLifetime.Singleton)
         {
-            host.RegisterService<I>
-            (
-                delegate // lazy-initialized singleton factory
-                {
-                    var component = contractName != null ?
-                        parentContainer.GetExport<I>(contractName).Value :
-                        parentContainer.GetExport<I>().Value;
-
-                    return component;
-                },
+            host.RegisterService<I>(
+                () => contractName != null
+                    ? parentContainer.GetExport<I>(contractName).Value
+                    : parentContainer.GetExport<I>().Value,
                 ServiceLifetime.Singleton,
-                uniqueName
-            );
+                uniqueName);
 
             return;
         }
 
-        // Dictionary: component -> owning container
-        var containers = new ConcurrentDictionary<object, CompositionContainer>();
-        var lockObject = new object();
-
-        // SingleCall component instance is created inside the child container
-        host.RegisterComponent<I>
-        (
-            uniqueName,
-            delegate // factory method
+        // SingleCall: a fresh child container per call. The component is wrapped in a proxy
+        // that implements IDisposable; disposing the proxy disposes the child container,
+        // which in turn disposes the component and its non-shared dependencies.
+        host.RegisterService<I>(
+            () =>
             {
-                // create child container for early component disposal
-                var childContainer =
-                    new CompositionContainer(childCatalog, CompositionOptions.DisableSilentRejection, parentContainer);
+                var childContainer = new CompositionContainer(
+                    childCatalog,
+                    CompositionOptions.DisableSilentRejection,
+                    parentContainer);
 
-                var component = contractName != null ?
-                    childContainer.GetExport<I>(contractName).Value :
-                    childContainer.GetExport<I>().Value;
+                var component = contractName != null
+                    ? childContainer.GetExport<I>(contractName).Value
+                    : childContainer.GetExport<I>().Value;
 
-                containers[component] = childContainer;
-                return component;
+                return MefProxyFactory.Create<I>(component, childContainer);
             },
             ServiceLifetime.SingleCall,
-            delegate (object component) // cleanup delegate
-            {
-                CompositionContainer childContainer;
-
-                // free child container and release non-shared MEF component
-                if (containers.TryRemove(component, out childContainer))
-                {
-                    lock (lockObject)
-                    {
-                        childContainer.Dispose();
-                    }
-                }
-            }
-        );
+            uniqueName);
     }
 
-    /// <summary>
-    /// Registers component of the given type. Component instance is provided by MEF container.
-    /// </summary>
     static void RegisterComponent(this IDependencyInjectionContainer host, ComposablePartCatalog childCatalog, CompositionContainer parentContainer, Type type, string contractName, ServiceLifetime serviceLifetime)
     {
-        // create registration method and register the component
         var method = RegisterComponentMethodInfo.MakeGenericMethod(type);
         var registerComponent = method.CreateDelegate<ComponentRegistrationDelegate>();
         registerComponent(host, childCatalog, parentContainer, contractName, serviceLifetime);
+    }
+
+    /// <summary>
+    /// Creates proxies for MEF-provided SingleCall components that own a child <see cref="CompositionContainer"/>.
+    /// The proxy implements the target interface, all interfaces of the underlying component,
+    /// and <see cref="IDisposable"/>. Disposing the proxy disposes the container, which disposes the component.
+    /// </summary>
+    static class MefProxyFactory
+    {
+        static readonly ProxyGenerator Generator = new();
+
+        public static I Create<I>(object component, CompositionContainer container) where I : class
+        {
+            var mainInterface = typeof(I);
+            var additionalInterfaces = component.GetType().GetInterfaces()
+                .Concat([typeof(IDisposable)])
+                .Where(t => t != mainInterface)
+                .Distinct()
+                .ToArray();
+
+            var interceptor = new MefLifetimeInterceptor(container);
+            return (I)Generator.CreateInterfaceProxyWithTarget(
+                mainInterface,
+                additionalInterfaces,
+                component,
+                interceptor);
+        }
+    }
+
+    /// <summary>
+    /// Forwards every call to the wrapped component.
+    /// On <see cref="IDisposable.Dispose"/> disposes the owning <see cref="CompositionContainer"/>.
+    /// </summary>
+    sealed class MefLifetimeInterceptor : IInterceptor
+    {
+        readonly CompositionContainer container;
+        bool disposed;
+
+        public MefLifetimeInterceptor(CompositionContainer container) => this.container = container;
+
+        public void Intercept(IInvocation invocation)
+        {
+            if (invocation.Method.DeclaringType == typeof(IDisposable) &&
+                invocation.Method.Name == nameof(IDisposable.Dispose))
+            {
+                if (disposed)
+                {
+                    return;
+                }
+
+                disposed = true;
+                container.Dispose();
+                return;
+            }
+
+            invocation.Proceed();
+        }
     }
 }

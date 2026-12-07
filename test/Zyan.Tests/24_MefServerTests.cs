@@ -5,6 +5,7 @@ using System.ComponentModel.Composition.Hosting;
 using System.ComponentModel.Composition.Primitives;
 using System.Linq;
 using System.Threading;
+using CoreRemoting.DependencyInjection;
 using Xunit;
 using Zyan.Communication.Composition;
 using Zyan.Communication.DependencyInjection;
@@ -246,16 +247,17 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration(typeof(IMefSample));
+        Assert.True(cat.IsRegistered<IMefSample>());
+        var reg = cat.GetServiceRegistration(typeof(IMefSample).FullName);
         Assert.NotNull(reg);
-        Assert.Equal(ActivationType.SingleCall, reg.ActivationType);
+        Assert.Equal(ServiceLifetime.SingleCall, reg.ServiceLifetime);
 
-        var obj = cat.GetComponent<IMefSample>();
+        var obj = cat.GetService<IMefSample>();
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample1>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample1.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample1.InstanceCount);
     }
 
@@ -265,16 +267,17 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration(typeof(IMefSample));
+        Assert.True(cat.IsRegistered<IMefSample>());
+        var reg = cat.GetServiceRegistration(typeof(IMefSample).FullName);
         Assert.NotNull(reg);
-        Assert.Equal(ActivationType.SingleCall, reg.ActivationType);
+        Assert.Equal(ServiceLifetime.SingleCall, reg.ServiceLifetime);
 
-        var obj = cat.GetComponent<IMefSample>();
+        var obj = cat.GetService<IMefSample>();
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample1>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample1.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample1.InstanceCount);
     }
 
@@ -284,15 +287,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample2");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample2"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample2");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample2");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample2>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample2.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample2.InstanceCount);
     }
 
@@ -302,15 +306,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample2");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample2"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample2");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample2") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample2");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample2>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample2.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample2.InstanceCount);
     }
 
@@ -320,15 +325,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample3");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample3"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample3");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample3");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample3>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample3.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample3.InstanceCount);
     }
 
@@ -338,15 +344,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample3");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample3"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample3");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample3") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample3");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample3>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
         Assert.Equal(1, MefSample3.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample3.InstanceCount);
     }
 
@@ -356,6 +363,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
+        // component is available in MefCatalog
         var id = new ImportDefinition(
             def => def.Metadata.ContainsKey("ComponentInterface"),
             "UniqueName_MefSample4",
@@ -364,8 +372,8 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         Assert.NotNull(exports);
         Assert.Equal(1, exports.Count());
 
-        Assert.Throws<KeyNotFoundException>(() =>
-            cat.GetRegistration("UniqueName_MefSample4"));
+        // component is not registered in the dependency injection container
+        Assert.False(cat.IsRegistered<IMefSample>("UniqueName_MefSample4"));
     }
 
     [Fact]
@@ -374,12 +382,13 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
+        // component is available in MefContainer
         var obj = Fixture.MefContainer.GetExport<IMefSample>("UniqueName_MefSample4").Value;
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample4>(obj);
 
-        Assert.Throws<KeyNotFoundException>(() =>
-            cat.GetRegistration("UniqueName_MefSample4"));
+        // component is not registered in the dependency injection container
+        Assert.False(cat.IsRegistered<IMefSample>("UniqueName_MefSample4"));
     }
 
     [Fact]
@@ -388,15 +397,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample5");
+        Assert.True(cat.IsRegistered<IMefSample5>("UniqueName_MefSample5"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample5");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
+        var obj = cat.GetService<IMefSample5>("UniqueName_MefSample5");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample5>(obj);
+        Assert.IsAssignableFrom<IMefSample5>(obj);
         Assert.Equal(1, MefSample5.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample5.InstanceCount);
     }
 
@@ -406,15 +416,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample5");
+        Assert.True(cat.IsRegistered<IMefSample5>("UniqueName_MefSample5"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample5");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample5") as IMefSample5;
+        var obj = cat.GetService<IMefSample5>("UniqueName_MefSample5");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample5>(obj);
+        Assert.IsAssignableFrom<IMefSample5>(obj);
         Assert.Equal(1, MefSample5.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample5.InstanceCount);
     }
 
@@ -424,6 +435,7 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
+        // component is available in MefCatalog
         var id = new ImportDefinition(
             def => def.Metadata.ContainsKey("ComponentInterface"),
             "UniqueName_MefSample6",
@@ -432,8 +444,8 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         Assert.NotNull(exports);
         Assert.Equal(1, exports.Count());
 
-        Assert.Throws<KeyNotFoundException>(() =>
-            cat.GetRegistration("UniqueName_MefSample6"));
+        // component is not registered in the dependency injection container
+        Assert.False(cat.IsRegistered<IMefSample6>("UniqueName_MefSample6"));
     }
 
     [Fact]
@@ -442,12 +454,13 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
+        // component is available in MefContainer
         var obj = Fixture.MefContainer.GetExport<IMefSample6>("UniqueName_MefSample6").Value;
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample6>(obj);
 
-        Assert.Throws<KeyNotFoundException>(() =>
-            cat.GetRegistration("UniqueName_MefSample6"));
+        // component is not registered in the dependency injection container
+        Assert.False(cat.IsRegistered<IMefSample6>("UniqueName_MefSample6"));
     }
 
     [Fact]
@@ -456,15 +469,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration(typeof(IMefSample7));
+        Assert.True(cat.IsRegistered<IMefSample7>());
+        var reg = cat.GetServiceRegistration(typeof(IMefSample7).FullName);
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent<IMefSample7>();
+        var obj = cat.GetService<IMefSample7>();
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample7>(obj);
+        Assert.IsAssignableFrom<IMefSample7>(obj);
         Assert.Equal(1, MefSample7.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample7.InstanceCount);
     }
 
@@ -474,15 +488,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration(typeof(IMefSample7));
+        Assert.True(cat.IsRegistered<IMefSample7>());
+        var reg = cat.GetServiceRegistration(typeof(IMefSample7).FullName);
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent<IMefSample7>();
+        var obj = cat.GetService<IMefSample7>();
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample7>(obj);
+        Assert.IsAssignableFrom<IMefSample7>(obj);
         Assert.Equal(1, MefSample7.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample7.InstanceCount);
     }
 
@@ -492,15 +507,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample8");
+        Assert.True(cat.IsRegistered<IMefSample8>("UniqueName_MefSample8"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample8");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
+        var obj = cat.GetService<IMefSample8>("UniqueName_MefSample8");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample8>(obj);
+        Assert.IsAssignableFrom<IMefSample8>(obj);
         Assert.Equal(1, MefSample8.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample8.InstanceCount);
     }
 
@@ -510,15 +526,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample8");
+        Assert.True(cat.IsRegistered<IMefSample8>("UniqueName_MefSample8"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample8");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample8") as IMefSample8;
+        var obj = cat.GetService<IMefSample8>("UniqueName_MefSample8");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample8>(obj);
+        Assert.IsAssignableFrom<IMefSample8>(obj);
         Assert.Equal(1, MefSample8.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample8.InstanceCount);
     }
 
@@ -528,18 +545,17 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample9");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample9"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample9");
         Assert.NotNull(reg);
-        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+        Assert.Equal(ServiceLifetime.Singleton, reg.ServiceLifetime);
 
-        var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample9");
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample9>(obj);
         Assert.NotEqual(0, MefSample9.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
-        Assert.NotEqual(0, MefSample9.InstanceCount);
-
+        // singleton must not be disposed by disposing the DI container
         cat.Dispose();
         Assert.NotEqual(0, MefSample9.InstanceCount);
     }
@@ -550,18 +566,17 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample9");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample9"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample9");
         Assert.NotNull(reg);
-        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+        Assert.Equal(ServiceLifetime.Singleton, reg.ServiceLifetime);
 
-        var obj = cat.GetComponent("UniqueName_MefSample9") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample9");
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample9>(obj);
         Assert.NotEqual(0, MefSample9.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
-        Assert.NotEqual(0, MefSample9.InstanceCount);
-
+        // singleton must not be disposed by disposing the DI container
         cat.Dispose();
         Assert.NotEqual(0, MefSample9.InstanceCount);
     }
@@ -572,15 +587,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample10");
+        Assert.True(cat.IsRegistered<IEntitySource>("UniqueName_MefSample10"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample10");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample10") as IEntitySource;
+        var obj = cat.GetService<IEntitySource>("UniqueName_MefSample10");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample10>(obj);
+        Assert.IsAssignableFrom<IEntitySource>(obj);
         Assert.Equal(1, MefSample10.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample10.InstanceCount);
     }
 
@@ -590,15 +606,16 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample11");
+        Assert.True(cat.IsRegistered<IObjectSource>("UniqueName_MefSample11"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample11");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample11") as IObjectSource;
+        var obj = cat.GetService<IObjectSource>("UniqueName_MefSample11");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample11>(obj);
+        Assert.IsAssignableFrom<IObjectSource>(obj);
         Assert.Equal(1, MefSample11.InstanceCount);
 
-        cat.CleanUpComponentInstance(reg, obj);
+        ((IDisposable)obj).Dispose();
         Assert.Equal(0, MefSample11.InstanceCount);
     }
 
@@ -608,12 +625,15 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefContainer);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample12");
+        Assert.True(cat.IsRegistered<IMefSample12>("UniqueName_MefSample12"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample12");
         Assert.NotNull(reg);
 
-        var obj = cat.GetComponent("UniqueName_MefSample12") as IMefSample12;
+        var obj = cat.GetService<IMefSample12>("UniqueName_MefSample12");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample12>(obj);
+        Assert.IsAssignableFrom<IMefSample12>(obj);
+
+        ((IDisposable)obj).Dispose();
     }
 
     [Fact]
@@ -622,19 +642,18 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
         using var cat = new ComponentCatalog();
         cat.RegisterComponents(Fixture.MefCatalog);
 
-        var reg = cat.GetRegistration("UniqueName_MefSample13");
+        Assert.True(cat.IsRegistered<IMefSample>("UniqueName_MefSample13"));
+        var reg = cat.GetServiceRegistration("UniqueName_MefSample13");
         Assert.NotNull(reg);
-        Assert.Equal(ActivationType.Singleton, reg.ActivationType);
+        Assert.Equal(ServiceLifetime.Singleton, reg.ServiceLifetime);
 
-        var obj = cat.GetComponent("UniqueName_MefSample13") as IMefSample;
+        var obj = cat.GetService<IMefSample>("UniqueName_MefSample13");
         Assert.NotNull(obj);
         Assert.IsAssignableFrom<MefSample13>(obj);
         var ms13 = (MefSample13)obj;
         var guid = ms13.Guid;
 
-        cat.CleanUpComponentInstance(reg, obj);
-        Assert.Equal(guid, ms13.Guid);
-
+        // singleton must not be disposed by disposing the DI container
         cat.Dispose();
         Assert.Equal(guid, ms13.Guid);
     }
