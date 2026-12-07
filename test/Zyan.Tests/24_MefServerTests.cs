@@ -5,6 +5,7 @@ using System.ComponentModel.Composition.Hosting;
 using System.ComponentModel.Composition.Primitives;
 using System.Linq;
 using System.Threading;
+using Castle.DynamicProxy;
 using CoreRemoting.DependencyInjection;
 using Xunit;
 using Zyan.Communication.Composition;
@@ -552,10 +553,13 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
 
         var obj = cat.GetService<IMefSample>("UniqueName_MefSample9");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample9>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
+
+        // singleton is wrapped in no-op proxy; unwrap for type check
+        Assert.Equal(typeof(MefSample9), ProxyUtil.GetUnproxiedType(obj));
         Assert.NotEqual(0, MefSample9.InstanceCount);
 
-        // singleton must not be disposed by disposing the DI container
+        // disposing the DI container must NOT dispose the MEF-owned singleton
         cat.Dispose();
         Assert.NotEqual(0, MefSample9.InstanceCount);
     }
@@ -573,10 +577,10 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
 
         var obj = cat.GetService<IMefSample>("UniqueName_MefSample9");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample9>(obj);
+        Assert.IsAssignableFrom<IMefSample>(obj);
+        Assert.Equal(typeof(MefSample9), ProxyUtil.GetUnproxiedType(obj));
         Assert.NotEqual(0, MefSample9.InstanceCount);
 
-        // singleton must not be disposed by disposing the DI container
         cat.Dispose();
         Assert.NotEqual(0, MefSample9.InstanceCount);
     }
@@ -649,11 +653,14 @@ public class MefServerTests : IClassFixture<MefServerTests.MefServerFixture>
 
         var obj = cat.GetService<IMefSample>("UniqueName_MefSample13");
         Assert.NotNull(obj);
-        Assert.IsAssignableFrom<MefSample13>(obj);
-        var ms13 = (MefSample13)obj;
+        Assert.IsAssignableFrom<IMefSample>(obj);
+
+        // need the real instance to read/write Guid
+        var realObj = ProxyUtil.GetUnproxiedInstance(obj);
+        Assert.IsType<MefSample13>(realObj);
+        var ms13 = (MefSample13)realObj;
         var guid = ms13.Guid;
 
-        // singleton must not be disposed by disposing the DI container
         cat.Dispose();
         Assert.Equal(guid, ms13.Guid);
     }

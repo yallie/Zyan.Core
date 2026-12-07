@@ -6,13 +6,12 @@ using System.Linq;
 using System.Reflection;
 using Castle.DynamicProxy;
 using CoreRemoting.DependencyInjection;
-using Zyan.Communication.Toolbox;
 
 namespace Zyan.Communication.Composition;
 
 // Shortcut name for registration method delegate
 using ComponentRegistrationDelegate = Action<IDependencyInjectionContainer, ComposablePartCatalog, CompositionContainer, string, ServiceLifetime>;
-using IAnyInterface = ICloneable;
+using IAnyInterface = IDependencyInjectionContainer;
 
 /// <summary>
 /// Server-side MEF integration
@@ -74,7 +73,8 @@ public static class IContainerMefExtensions
     }
 
     static readonly MethodInfo RegisterComponentMethodInfo =
-        new ComponentRegistrationDelegate(RegisterComponent<IAnyInterface>).Method.GetGenericMethodDefinition();
+        new ComponentRegistrationDelegate(RegisterComponent<IAnyInterface>)
+            .Method.GetGenericMethodDefinition();
 
     static void RegisterComponent<I>(this IDependencyInjectionContainer host, ComposablePartCatalog childCatalog, CompositionContainer parentContainer, string contractName, ServiceLifetime serviceLifetime)
         where I : class
@@ -84,10 +84,15 @@ public static class IContainerMefExtensions
         // Singleton: resolved once from the parent container, lifetime is owned by MEF.
         if (serviceLifetime == ServiceLifetime.Singleton)
         {
-            host.RegisterService<I>(
-                () => contractName != null
-                    ? parentContainer.GetExport<I>(contractName).Value
-                    : parentContainer.GetExport<I>().Value,
+            host.RegisterService(() =>
+                {
+                    var component = contractName != null
+                        ? parentContainer.GetExport<I>(contractName).Value
+                        : parentContainer.GetExport<I>().Value;
+
+                    // No-op Dispose: MEF owns the shared part, DI must not dispose it.
+                    return MefProxyFactory.Create<I>(component, container: null);
+                },
                 ServiceLifetime.Singleton,
                 uniqueName);
 
@@ -97,8 +102,7 @@ public static class IContainerMefExtensions
         // SingleCall: a fresh child container per call. The component is wrapped in a proxy
         // that implements IDisposable; disposing the proxy disposes the child container,
         // which in turn disposes the component and its non-shared dependencies.
-        host.RegisterService<I>(
-            () =>
+        host.RegisterService(() =>
             {
                 var childContainer = new CompositionContainer(
                     childCatalog,
@@ -131,7 +135,8 @@ public static class IContainerMefExtensions
     {
         static readonly ProxyGenerator Generator = new();
 
-        public static I Create<I>(object component, CompositionContainer container) where I : class
+        public static I Create<I>(object component, CompositionContainer container)
+            where I : class
         {
             var mainInterface = typeof(I);
             var additionalInterfaces = component.GetType().GetInterfaces()
@@ -171,7 +176,7 @@ public static class IContainerMefExtensions
                 }
 
                 disposed = true;
-                container.Dispose();
+                container?.Dispose(); // null for singleton: DI releases the proxy, MEF-owned singleton is kept
                 return;
             }
 
