@@ -27,7 +27,7 @@
 + Server-side MEF component registration
 - Zyan-like authentication provider
 - SRP authorization
-- LINQ-provider, client-side LINQ, GetTable<T>
++ LINQ-provider, client-side LINQ, GetTable<T>
 + LINQ expression parameters
 + Client-side MEF catalog
 - Method call interception and caching

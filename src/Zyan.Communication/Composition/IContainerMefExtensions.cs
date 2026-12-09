@@ -10,8 +10,6 @@ using Zyan.Communication.Toolbox;
 
 namespace Zyan.Communication.Composition;
 
-using IAnyInterface = ICloneable;
-
 /// <summary>
 /// Server-side MEF integration
 /// </summary>
@@ -89,7 +87,7 @@ public static class IContainerMefExtensions
     }
 
     private static readonly MethodInfo RegisterComponentMethodInfo =
-        new Action<IComponentRegistrator, ComposablePartCatalog, CompositionContainer, string, ServiceLifetime>(RegisterComponentCore<IAnyInterface>)
+        new Action<IComponentRegistrator, ComposablePartCatalog, CompositionContainer, string, ServiceLifetime>(RegisterComponentCore<ICloneable>)
             .Method.GetGenericMethodDefinition();
 
     private static void RegisterComponentCore<I>(IComponentRegistrator host, ComposablePartCatalog childCatalog, CompositionContainer parentContainer, string contractName, ServiceLifetime serviceLifetime)
